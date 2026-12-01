@@ -1,0 +1,38 @@
+name: Sync Upstream Dictionary
+
+on:
+  workflow_dispatch: # 支持在 Actions 页面随时一键手动同步
+
+permissions:
+  contents: write
+
+jobs:
+  sync-dict:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sync dictionary from upstream
+        run: node scripts/sync-upstream.mjs
+
+      - name: Validate synced files
+        run: npm run validate
+
+      - name: Commit and push updated dictionary
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dict/
+          if git diff --cached --quiet; then
+            echo "词典已是最新，无需提交。"
+          else
+            git commit -m "dict: sync upstream community dictionary"
+            git push
+          fi
