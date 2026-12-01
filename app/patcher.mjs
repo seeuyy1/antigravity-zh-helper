@@ -99,14 +99,24 @@ function inspectAsarRaw(asarPath) {
   try {
     const pkg = JSON.parse(asar.extractFile(asarPath, 'package.json').toString('utf8'));
     version = pkg.version || 'unknown';
-    const files = asar.listPackage(asarPath);
-    patched = files.some((f) => f.endsWith('ag-zh-translator.js'));
   } catch {
-    // 忽略损坏包读取异常
+    // 忽略版本读取异常
+  }
+
+  try {
+    const files = asar.listPackage(asarPath);
+    patched = files.some(
+      (f) => f.endsWith('.ag-zh-patched') || f.endsWith('ag-zh-translator.js')
+    );
+  } catch {
+    // 忽略包列表读取异常
   }
 
   const versionBackup = `${asarPath}.v${version}.bak`;
-  const hasBackup = fs.existsSync(versionBackup) || fs.existsSync(`${asarPath}.bak`);
+  const hasBackup =
+    fs.existsSync(versionBackup) ||
+    fs.existsSync(`${asarPath}.vunknown.bak`) ||
+    fs.existsSync(`${asarPath}.bak`);
 
   return {
     asarPath,
@@ -122,12 +132,16 @@ export function inspectAsar(asarPath) {
   return withNoAsarSync(() => inspectAsarRaw(asarPath || defaultAsarPath()));
 }
 
-function findHtmlFiles(dir, results = []) {
+function collectFiles(dir, predicate, baseDir = dir, results = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules') continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) findHtmlFiles(full, results);
-    else if (entry.name.endsWith('.html')) results.push(full);
+    if (entry.isDirectory()) {
+      collectFiles(full, predicate, baseDir, results);
+    } else {
+      const rel = path.relative(baseDir, full).replace(/\\/g, '/');
+      if (predicate(rel, entry.name)) results.push({ full, rel });
+    }
   }
   return results;
 }
@@ -148,15 +162,23 @@ export async function runPatch(
 
     const info = inspectAsarRaw(asarPath);
     const versionBackup = `${asarPath}.v${info.version}.bak`;
-    const latestBackup = `${asarPath}.bak`;
-    const sourceAsar = fs.existsSync(versionBackup) ? versionBackup : asarPath;
+    const fallbackBackup = `${asarPath}.bak`;
+    const unknownBackup = `${asarPath}.vunknown.bak`;
 
-    if (!fs.existsSync(versionBackup)) {
-      fs.copyFileSync(asarPath, versionBackup);
-      fs.copyFileSync(asarPath, latestBackup);
-      onLog(`已创建 v${info.version} 原版备份: ${path.basename(versionBackup)}`);
-    } else {
+    let sourceAsar = asarPath;
+    if (fs.existsSync(versionBackup)) {
+      sourceAsar = versionBackup;
       onLog(`检测到 v${info.version} 原版备份，将基于纯净原版重新构建。`);
+    } else if (info.patched && fs.existsSync(fallbackBackup)) {
+      sourceAsar = fallbackBackup;
+      onLog('检测到已有原版备份 app.asar.bak，将基于纯净原版重新构建。');
+    } else if (info.patched && fs.existsSync(unknownBackup)) {
+      sourceAsar = unknownBackup;
+      onLog('检测到已有原版备份 app.asar.vunknown.bak，将基于纯净原版重新构建。');
+    } else {
+      fs.copyFileSync(asarPath, versionBackup);
+      fs.copyFileSync(asarPath, fallbackBackup);
+      onLog(`已创建 v${info.version} 原版备份: ${path.basename(versionBackup)}`);
     }
 
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-zh-electron-'));
@@ -188,21 +210,52 @@ export async function runPatch(
         `翻译引擎语法校验通过（合并后精确词条 ${Object.keys(exact).length} 条${customSuffix}，正则 ${regex.length} 条）。`
       );
 
-      const htmlFiles = findHtmlFiles(extractDir);
-      let injectedCount = 0;
-      for (const htmlFile of htmlFiles) {
-        let html = fs.readFileSync(htmlFile, 'utf8');
+      // 通道 1：向 Antigravity Preload 脚本内联注入（适配无静态 HTML 的 2.x 架构且免疫 CSP）
+      const preloadFiles = collectFiles(
+        extractDir,
+        (rel, name) =>
+          /\.(c?js)$/i.test(name) &&
+          (/(^|\/)[^/]*preload[^/]*\.(c?js)$/i.test(rel) || /(^|\/)preload\//i.test(rel))
+      );
+
+      let injectedPreloadCount = 0;
+      for (const { full, rel } of preloadFiles) {
+        const original = fs.readFileSync(full, 'utf8');
+        if (original.includes('__MY_AG_ZH_BOOTED__')) continue;
+        const patchedCode = `${original}\n;/* __AG_ZH_TRANSLATOR_START__ */\n${compiled}\n;/* __AG_ZH_TRANSLATOR_END__ */\n`;
+        fs.writeFileSync(full, patchedCode, 'utf8');
+        verifyJsSyntax(full);
+        injectedPreloadCount++;
+        onLog(`已向 Preload 注入汉化引擎: ${rel}`);
+      }
+
+      // 通道 2：兼容包含静态 HTML 入口的页面
+      const htmlFiles = collectFiles(extractDir, (_rel, name) => name.endsWith('.html'));
+      let injectedHtmlCount = 0;
+      for (const { full } of htmlFiles) {
+        let html = fs.readFileSync(full, 'utf8');
         if (html.includes('ag-zh-translator.js')) continue;
-        const rel = path.relative(path.dirname(htmlFile), translatorPath).replace(/\\/g, '/');
+        const rel = path.relative(path.dirname(full), translatorPath).replace(/\\/g, '/');
         const tag = `<script src="${rel.startsWith('.') ? rel : './' + rel}"></script>`;
         if (html.includes('</body>')) {
           html = html.replace('</body>', `${tag}\n</body>`);
-          fs.writeFileSync(htmlFile, html, 'utf8');
-          injectedCount++;
+          fs.writeFileSync(full, html, 'utf8');
+          injectedHtmlCount++;
         }
       }
-      onLog(`已向 ${injectedCount} 个界面入口注入汉化脚本。`);
 
+      if (injectedPreloadCount === 0 && injectedHtmlCount === 0) {
+        const sampleJs = collectFiles(extractDir, (_rel, name) => /\.(c|m)?js$/i.test(name))
+          .slice(0, 12)
+          .map((f) => f.rel)
+          .join(', ');
+        throw new Error(`未找到可注入的 Preload 或 HTML 入口。包内部分 JS 文件: ${sampleJs || '无'}`);
+      }
+
+      onLog(`注入汇总：Preload ${injectedPreloadCount} 个，HTML ${injectedHtmlCount} 个。`);
+      fs.writeFileSync(path.join(extractDir, '.ag-zh-patched'), '1\n', 'utf8');
+
+      // 通道 3：主进程补丁
       const mainPatchPath = path.join(dictDir, 'main-patches.json');
       if (fs.existsSync(mainPatchPath)) {
         const patches = JSON.parse(fs.readFileSync(mainPatchPath, 'utf8'));
@@ -253,18 +306,15 @@ export async function runRestore(targetPath, onLog = () => {}) {
     const info = inspectAsarRaw(asarPath);
     const versionBackup = `${asarPath}.v${info.version}.bak`;
     const fallbackBackup = `${asarPath}.bak`;
+    const unknownBackup = `${asarPath}.vunknown.bak`;
 
     let sourceBackup = null;
     if (fs.existsSync(versionBackup)) {
       sourceBackup = versionBackup;
     } else if (fs.existsSync(fallbackBackup)) {
-      const bakInfo = inspectAsarRaw(fallbackBackup);
-      if (bakInfo.version !== info.version) {
-        throw new Error(
-          `版本不匹配拦截：当前客户端为 v${info.version}，备份为 v${bakInfo.version}，已阻止跨版本还原以防白屏。`
-        );
-      }
       sourceBackup = fallbackBackup;
+    } else if (fs.existsSync(unknownBackup)) {
+      sourceBackup = unknownBackup;
     } else {
       throw new Error('未找到可用的原版备份文件。');
     }
