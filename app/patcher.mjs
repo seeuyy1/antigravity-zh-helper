@@ -146,6 +146,26 @@ function collectFiles(dir, predicate, baseDir = dir, results = []) {
   return results;
 }
 
+// 读取 app.asar.unpacked 下的顶层目录，重打包时保持原样外部解包
+function buildUnpackDirGlob(asarPath) {
+  const unpackedRoot = `${asarPath}.unpacked`;
+  if (!fs.existsSync(unpackedRoot)) return undefined;
+  const dirs = [];
+  for (const entry of fs.readdirSync(unpackedRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name === 'node_modules') {
+      const nmDir = path.join(unpackedRoot, 'node_modules');
+      for (const pkg of fs.readdirSync(nmDir, { withFileTypes: true })) {
+        if (pkg.isDirectory()) dirs.push(`node_modules/${pkg.name}`);
+      }
+    } else {
+      dirs.push(entry.name);
+    }
+  }
+  if (dirs.length === 0) return undefined;
+  return dirs.length === 1 ? dirs[0] : `{${dirs.join(',')}}`;
+}
+
 export async function runPatch(
   targetPath,
   { dictDir, runtimeDir, customDictPath },
@@ -181,13 +201,20 @@ export async function runPatch(
       onLog(`已创建 v${info.version} 原版备份: ${path.basename(versionBackup)}`);
     }
 
+    // 关键修复：若从备份构建，先将纯净备份还原到 app.asar，确保 asar.extractAll 能找到同级的 app.asar.unpacked
+    if (sourceAsar !== asarPath) {
+      const restoreTmp = `${asarPath}.tmp`;
+      fs.copyFileSync(sourceAsar, restoreTmp);
+      fs.renameSync(restoreTmp, asarPath);
+    }
+
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-zh-electron-'));
     const extractDir = path.join(workDir, 'app');
     const tmpAsar = path.join(workDir, 'app.patched.asar');
 
     try {
       onLog('正在解包 app.asar...');
-      asar.extractAll(sourceAsar, extractDir);
+      asar.extractAll(asarPath, extractDir);
 
       const baseExact = JSON.parse(fs.readFileSync(path.join(dictDir, 'exact.json'), 'utf8'));
       const customExact = loadCustomExact(customDictPath);
@@ -210,7 +237,7 @@ export async function runPatch(
         `翻译引擎语法校验通过（合并后精确词条 ${Object.keys(exact).length} 条${customSuffix}，正则 ${regex.length} 条）。`
       );
 
-      // 通道 1：向 Antigravity Preload 脚本内联注入（适配无静态 HTML 的 2.x 架构且免疫 CSP）
+      // 通道 1：向 Antigravity Preload 脚本内联注入
       const preloadFiles = collectFiles(
         extractDir,
         (rel, name) =>
@@ -279,7 +306,11 @@ export async function runPatch(
       }
 
       onLog('正在重新打包 app.asar...');
-      await asar.createPackageWithOptions(extractDir, tmpAsar, { unpack: '*.node' });
+      const unpackDir = buildUnpackDirGlob(asarPath);
+      await asar.createPackageWithOptions(extractDir, tmpAsar, {
+        unpack: '*.node',
+        ...(unpackDir ? { unpackDir } : {})
+      });
 
       const staging = `${asarPath}.tmp`;
       fs.copyFileSync(tmpAsar, staging);
