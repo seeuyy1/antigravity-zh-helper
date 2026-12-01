@@ -1,16 +1,16 @@
 {
-  "version": "2026.12.01.2",
-  "updatedAt": "2026-12-01T14:00:00Z",
-  "notes": "扩充主界面、侧边栏、设置项、权限沙盒与规划模式词库（160+ 条）",
+  "version": "2026.12.01.3",
+  "updatedAt": "2026-12-01T15:44:02.404Z",
+  "notes": "同步上游社区词库（精确 5674 条 / 正则 18 条）",
   "files": {
     "exact.json": {
-      "sha256": ""
+      "sha256": "a9b4c071d33be3f9911c06298afd9aed65f93b6ccfee9d4b4d651dfc65b0242d"
     },
     "regex.json": {
-      "sha256": ""
+      "sha256": "4955b0aa3710b35b4c7aff4c939e07d00cb22ac2ef2712623adb0421f909ee7d"
     },
     "main-patches.json": {
-      "sha256": "",
+      "sha256": "1346d1773ac4feb756096efe18edd03d48959f0e69350e24beae1e99983f83b7",
       "optional": true
     }
   }
