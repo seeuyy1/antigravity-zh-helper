@@ -146,7 +146,6 @@ function collectFiles(dir, predicate, baseDir = dir, results = []) {
   return results;
 }
 
-// 读取 app.asar.unpacked 下的顶层目录，重打包时保持原样外部解包
 function buildUnpackDirGlob(asarPath) {
   const unpackedRoot = `${asarPath}.unpacked`;
   if (!fs.existsSync(unpackedRoot)) return undefined;
@@ -201,7 +200,6 @@ export async function runPatch(
       onLog(`已创建 v${info.version} 原版备份: ${path.basename(versionBackup)}`);
     }
 
-    // 关键修复：若从备份构建，先将纯净备份还原到 app.asar，确保 asar.extractAll 能找到同级的 app.asar.unpacked
     if (sourceAsar !== asarPath) {
       const restoreTmp = `${asarPath}.tmp`;
       fs.copyFileSync(sourceAsar, restoreTmp);
@@ -224,9 +222,10 @@ export async function runPatch(
       const regex = JSON.parse(fs.readFileSync(path.join(dictDir, 'regex.json'), 'utf8'));
       const template = fs.readFileSync(path.join(runtimeDir, 'translator.js'), 'utf8');
 
+      // 使用函数返回值，防止词典中的 $& / $' / $` 触发字符串替换误解析
       const compiled = template
-        .replace('__EXACT_DICT__', JSON.stringify(exact))
-        .replace('__REGEX_RULES__', JSON.stringify(regex));
+        .replace('__EXACT_DICT__', () => JSON.stringify(exact))
+        .replace('__REGEX_RULES__', () => JSON.stringify(regex));
 
       const translatorPath = path.join(extractDir, 'ag-zh-translator.js');
       fs.writeFileSync(translatorPath, compiled, 'utf8');
@@ -237,7 +236,7 @@ export async function runPatch(
         `翻译引擎语法校验通过（合并后精确词条 ${Object.keys(exact).length} 条${customSuffix}，正则 ${regex.length} 条）。`
       );
 
-      // 通道 1：向 Antigravity Preload 脚本内联注入
+      // 通道 1：向 Preload 脚本注入（单个文件不兼容时自动还原并跳过，不中断主流程）
       const preloadFiles = collectFiles(
         extractDir,
         (rel, name) =>
@@ -250,10 +249,15 @@ export async function runPatch(
         const original = fs.readFileSync(full, 'utf8');
         if (original.includes('__MY_AG_ZH_BOOTED__')) continue;
         const patchedCode = `${original}\n;/* __AG_ZH_TRANSLATOR_START__ */\n${compiled}\n;/* __AG_ZH_TRANSLATOR_END__ */\n`;
-        fs.writeFileSync(full, patchedCode, 'utf8');
-        verifyJsSyntax(full);
-        injectedPreloadCount++;
-        onLog(`已向 Preload 注入汉化引擎: ${rel}`);
+        try {
+          fs.writeFileSync(full, patchedCode, 'utf8');
+          verifyJsSyntax(full);
+          injectedPreloadCount++;
+          onLog(`已向 Preload 注入汉化引擎: ${rel}`);
+        } catch {
+          fs.writeFileSync(full, original, 'utf8');
+          onLog(`已跳过不兼容的辅助 Preload: ${rel}`);
+        }
       }
 
       // 通道 2：兼容包含静态 HTML 入口的页面
@@ -298,9 +302,15 @@ export async function runPatch(
             }
           }
           if (changed) {
-            fs.writeFileSync(target, code, 'utf8');
-            verifyJsSyntax(target);
-            onLog(`主进程补丁完成并通过语法校验: ${item.file}`);
+            const backupCode = fs.readFileSync(target, 'utf8');
+            try {
+              fs.writeFileSync(target, code, 'utf8');
+              verifyJsSyntax(target);
+              onLog(`主进程补丁完成并通过语法校验: ${item.file}`);
+            } catch {
+              fs.writeFileSync(target, backupCode, 'utf8');
+              onLog(`已跳过不兼容的主进程补丁: ${item.file}`);
+            }
           }
         }
       }
