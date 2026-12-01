@@ -1,0 +1,17 @@
+{
+  "version": "2026.12.01.1",
+  "updatedAt": "2026-12-01T13:01:07Z",
+  "notes": "初始内置基础词典",
+  "files": {
+    "exact.json": {
+      "sha256": "49f4e4c363a34bd30bbf23f792b4364e0f410fa49c489a7db7fe8aae9ef463ec"
+    },
+    "regex.json": {
+      "sha256": "621d33b7358205c6b43129b7b9bc5b730f2a0cfa1f0c4142c451b3c8a58ab981"
+    },
+    "main-patches.json": {
+      "sha256": "1346d1773ac4feb756096efe18edd03d48959f0e69350e24beae1e99983f83b7",
+      "optional": true
+    }
+  }
+}

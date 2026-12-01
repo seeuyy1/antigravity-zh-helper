@@ -1,0 +1,15 @@
+[
+  {
+    "file": "dist/main/index.js",
+    "replacements": [
+      {
+        "from": "label:\"Settings\"",
+        "to": "label:\"设置\""
+      },
+      {
+        "from": "label:\"Check for Updates...\"",
+        "to": "label:\"检查更新...\""
+      }
+    ]
+  }
+]

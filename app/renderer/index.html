@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';"
+  />
+  <title>Antigravity 一键汉化助手</title>
+  <style>
+    :root {
+      --bg: #f3f3f3;
+      --card: #ffffff;
+      --border: #e1e1e1;
+      --text: #1b1b1b;
+      --muted: #5f6368;
+      --primary: #0067c0;
+      --primary-hover: #005a9e;
+      --ok: #107c10;
+      --warn: #c50f1f;
+      --dot: #e81123;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+    body { margin: 0; padding: 18px; background: var(--bg); color: var(--text); user-select: none; }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; }
+    .subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+    .title-group { display: flex; align-items: baseline; gap: 8px; }
+    .version-tag {
+      font-size: 12px; font-weight: 500; color: var(--muted);
+      background: #e6e6e6; padding: 2px 7px; border-radius: 10px;
+    }
+    .app-update-pill {
+      display: none; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; border: 1px solid #f1b0b7; background: #fde7e9;
+      color: #a4262c; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .app-update-pill:hover { background: #fad2d6; }
+    .app-update-pill.show { display: inline-flex; }
+    .app-update-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px 16px; margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .between { justify-content: space-between; }
+    input[type="text"] {
+      flex: 1; padding: 7px 10px; border: 1px solid #c8c8c8; border-radius: 4px;
+      font-size: 13px; user-select: text;
+    }
+    button {
+      position: relative; padding: 8px 14px; border-radius: 4px; border: 1px solid #cccccc;
+      background: #ffffff; color: var(--text); font-size: 13px; cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #f6f6f6; }
+    button.primary {
+      background: var(--primary); border-color: var(--primary); color: #ffffff; font-weight: 500;
+    }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.sm { padding: 5px 10px; font-size: 12px; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    button.has-dot::after {
+      content: ""; position: absolute; top: -4px; right: -4px;
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--dot); border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px rgba(232, 17, 35, 0.25);
+    }
+
+    .status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+    .stat { background: #fafafa; border: 1px solid #ececec; border-radius: 6px; padding: 8px 10px; }
+    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-size: 14px; font-weight: 600; }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+
+    .update-banner {
+      display: none; margin-top: 10px; padding: 9px 12px;
+      background: #eff6fc; border: 1px solid #c7e0f4; border-radius: 6px;
+      font-size: 12px; color: #004578; align-items: center;
+      justify-content: space-between; gap: 10px;
+    }
+    .update-banner.show { display: flex; }
+    .update-banner-text { flex: 1; line-height: 1.45; }
+
+    .actions { display: flex; gap: 10px; }
+    .actions button { flex: 1; padding: 10px; }
+    .log-box {
+      height: 190px; overflow-y: auto; background: #1e1e1e; color: #dcdcdc;
+      border-radius: 6px; padding: 10px 12px; font-family: Consolas, monospace;
+      font-size: 12px; line-height: 1.55; white-space: pre-wrap; user-select: text;
+    }
+
+    .modal-mask {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35);
+      align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-mask.show { display: flex; }
+    .modal {
+      width: 420px; max-width: calc(100vw - 36px); background: #ffffff;
+      border-radius: 8px; padding: 18px 20px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+    .modal p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.55; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .modal-lg {
+      width: 630px; height: 560px; max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 24px); display: flex; flex-direction: column;
+      padding: 16px 18px;
+    }
+    .editor-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .editor-add-bar {
+      display: flex; gap: 8px; align-items: center; padding: 8px 10px;
+      background: #f8f9fa; border: 1px solid #e5e7eb; border-radius: 6px; margin-bottom: 10px;
+    }
+    .editor-list {
+      flex: 1; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 6px; background: #ffffff;
+    }
+    .dict-row {
+      display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px;
+      align-items: center; padding: 7px 10px; border-bottom: 1px solid #f0f0f0; font-size: 12px;
+    }
+    .dict-row:last-child { border-bottom: none; }
+    .dict-en-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .dict-en {
+      font-family: Consolas, monospace; color: var(--text);
+      word-break: break-word; user-select: text;
+    }
+    .badge {
+      display: inline-block; width: fit-content; padding: 1px 6px;
+      border-radius: 999px; font-size: 10px; font-weight: 600;
+    }
+    .badge-base { background: #eeeeee; color: #555555; }
+    .badge-override { background: #fff4ce; color: #8a5300; }
+    .badge-custom { background: #dff6dd; color: #107c10; }
+    .dict-zh-input {
+      width: 100%; padding: 5px 8px; border: 1px solid #d0d0d0;
+      border-radius: 4px; font-size: 12px; user-select: text;
+    }
+    .dict-row-actions { display: flex; gap: 5px; }
+    .editor-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #ececec;
+    }
+    .editor-empty { padding: 36px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+    .load-more-wrap { padding: 10px; text-align: center; border-top: 1px solid #f0f0f0; }
+  </style>
+</head>
+<body>
+  <div class="header-bar">
+    <div class="title-group">
+      <h1>Antigravity 一键汉化助手</h1>
+      <span id="appVersionTag" class="version-tag">v-</span>
+    </div>
+    <button id="appUpdatePill" class="app-update-pill" title="点击打开 GitHub Releases 下载新版本">
+      <span class="app-update-dot"></span>
+      <span id="appUpdateText">发现新版本</span>
+    </button>
+  </div>
+  <p class="subtitle">纯本地离线汉化 · 自动备份原版 · 词典支持在线热更新与自定义编辑</p>
+
+  <div class="card">
+    <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">目标 app.asar 路径</div>
+    <div class="row">
+      <input id="pathInput" type="text" placeholder="正在检测安装路径..." />
+      <button id="browseBtn">浏览...</button>
+      <button id="refreshBtn">检测</button>
+    </div>
+
+    <div class="status-grid">
+      <div class="stat">
+        <div class="stat-label">客户端版本</div>
+        <div id="stVersion" class="stat-value">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">汉化状态</div>
+        <div id="stPatched" class="stat-value">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">原版备份</div>
+        <div id="stBackup" class="stat-value">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">运行状态</div>
+        <div id="stRunning" class="stat-value">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row between">
+      <div>
+        <div style="font-size:12px; color:var(--muted);">当前词典</div>
+        <div id="dictSummary" style="font-size:13px; font-weight:600; margin-top:3px;">加载中...</div>
+      </div>
+      <div class="row">
+        <button id="editDictBtn">编辑词典</button>
+        <button id="updateDictBtn">检查更新</button>
+        <button id="resetDictBtn" style="display:none;">恢复内置</button>
+      </div>
+    </div>
+
+    <div id="updateBanner" class="update-banner">
+      <div id="updateBannerText" class="update-banner-text"></div>
+      <div class="row">
+        <button id="bannerApplyBtn" class="primary sm">下载并立即汉化</button>
+        <button id="bannerDownloadBtn" class="sm">仅下载</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card actions">
+    <button id="patchBtn" class="primary">一键汉化</button>
+    <button id="restoreBtn">还原原版</button>
+    <button id="launchBtn">启动 Antigravity</button>
+  </div>
+
+  <div class="card">
+    <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">运行日志</div>
+    <div id="logBox" class="log-box">就绪。等待操作...</div>
+  </div>
+
+  <div id="applyModal" class="modal-mask" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2>新词典已下载完成</h2>
+      <p id="applyModalDesc"></p>
+      <div class="modal-actions">
+        <button id="modalLaterBtn">稍后手动汉化</button>
+        <button id="modalApplyBtn" class="primary">立即应用到 Antigravity</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dictModal" class="modal-mask" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="row between" style="margin-bottom:10px;">
+        <h2 style="margin:0;">词典查看与自定义编辑</h2>
+        <span id="editorStats" style="font-size:12px; color:var(--muted);">共 0 条</span>
+      </div>
+
+      <div class="editor-toolbar">
+        <input id="dictSearchInput" type="text" placeholder="搜索英文原文或中文译文..." />
+        <label style="font-size:12px; color:var(--muted); display:flex; align-items:center; gap:4px; white-space:nowrap;">
+          <input id="onlyCustomChk" type="checkbox" />
+          仅看自定义
+        </label>
+      </div>
+
+      <div class="editor-add-bar">
+        <input id="newEnInput" type="text" placeholder="新增或覆盖的英文原文（精确区分大小写）" />
+        <input id="newZhInput" type="text" placeholder="对应中文译文" />
+        <button id="addEntryBtn" class="primary sm">添加</button>
+      </div>
+
+      <div id="editorList" class="editor-list"></div>
+
+      <div class="editor-footer">
+        <button id="clearCustomBtn" class="sm">清空自定义</button>
+        <div class="row">
+          <button id="closeDictModalBtn">关闭</button>
+          <button id="closeAndPatchBtn" class="primary">关闭并立即汉化</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pathInput = document.getElementById('pathInput');
+    const logBox = document.getElementById('logBox');
+    const appVersionTag = document.getElementById('appVersionTag');
+    const appUpdatePill = document.getElementById('appUpdatePill');
+    const appUpdateText = document.getElementById('appUpdateText');
+    const dictSummary = document.getElementById('dictSummary');
+    const updateDictBtn = document.getElementById('updateDictBtn');
+    const resetDictBtn = document.getElementById('resetDictBtn');
+    const updateBanner = document.getElementById('updateBanner');
+    const updateBannerText = document.getElementById('updateBannerText');
+    const bannerApplyBtn = document.getElementById('bannerApplyBtn');
+    const bannerDownloadBtn = document.getElementById('bannerDownloadBtn');
+    const applyModal = document.getElementById('applyModal');
+    const applyModalDesc = document.getElementById('applyModalDesc');
+    const modalApplyBtn = document.getElementById('modalApplyBtn');
+    const modalLaterBtn = document.getElementById('modalLaterBtn');
+
+    const dictModal = document.getElementById('dictModal');
+    const editorStats = document.getElementById('editorStats');
+    const dictSearchInput = document.getElementById('dictSearchInput');
+    const onlyCustomChk = document.getElementById('onlyCustomChk');
+    const newEnInput = document.getElementById('newEnInput');
+    const newZhInput = document.getElementById('newZhInput');
+    const editorList = document.getElementById('editorList');
+    const clearCustomBtn = document.getElementById('clearCustomBtn');
+
+    const allButtons = [
+      'browseBtn', 'refreshBtn', 'patchBtn', 'restoreBtn', 'launchBtn',
+      'editDictBtn', 'updateDictBtn', 'resetDictBtn',
+      'bannerApplyBtn', 'bannerDownloadBtn', 'modalApplyBtn', 'modalLaterBtn'
+    ].map((id) => document.getElementById(id));
+
+    let lastAsarStatus = null;
+    let currentDictInfo = null;
+    let availableUpdate = null;
+    let busy = false;
+
+    const PAGE_SIZE = 100;
+    let allDictEntries = [];
+    let renderLimit = PAGE_SIZE;
+
+    function appendLog(line) {
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      logBox.textContent += `\n[${time}] ${line}`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function setBusy(nextBusy) {
+      busy = nextBusy;
+      allButtons.forEach((b) => (b.disabled = nextBusy));
+    }
+
+    function renderStatus(d) {
+      lastAsarStatus = d;
+      pathInput.value = d.asarPath || '';
+      document.getElementById('stVersion').textContent = d.exists ? `v${d.version}` : '未找到';
+
+      const stPatched = document.getElementById('stPatched');
+      stPatched.textContent = !d.exists ? '-' : d.patched ? '已汉化' : '原版英文';
+      stPatched.className = 'stat-value ' + (d.patched ? 'ok' : '');
+
+      const stBackup = document.getElementById('stBackup');
+      stBackup.textContent = d.hasBackup ? '已备份' : '无备份';
+      stBackup.className = 'stat-value ' + (d.hasBackup ? 'ok' : '');
+
+      const stRunning = document.getElementById('stRunning');
+      stRunning.textContent = d.running ? '运行中' : '未运行';
+      stRunning.className = 'stat-value ' + (d.running ? 'warn' : 'ok');
+    }
+
+    function renderDictInfo(info) {
+      currentDictInfo = info;
+      const sourceText = info.source === 'online' ? '在线热更新' : '程序内置';
+      const customText = info.customCount > 0 ? ` + ${info.customCount} 条自定义` : '';
+      dictSummary.textContent =
+        `v${info.version}（${sourceText} · 精确 ${info.exactCount} 条${customText} / 正则 ${info.regexCount} 条）`;
+      resetDictBtn.style.display = info.source === 'online' ? 'inline-block' : 'none';
+    }
+
+    function setUpdateNotification(updateData) {
+      availableUpdate = updateData;
+      if (updateData) {
+        updateDictBtn.classList.add('has-dot');
+        updateDictBtn.textContent = '更新词典';
+        const noteSuffix = updateData.notes ? `：${updateData.notes}` : '';
+        updateBannerText.textContent = `发现新版词典 v${updateData.latestVersion}${noteSuffix}`;
+        updateBanner.classList.add('show');
+      } else {
+        updateDictBtn.classList.remove('has-dot');
+        updateDictBtn.textContent = '检查更新';
+        updateBanner.classList.remove('show');
+      }
+    }
+
+    function openApplyModal(dictInfo) {
+      const runningTip = lastAsarStatus?.running
+        ? '（检测到 Antigravity 正在运行，应用时会自动关闭客户端）'
+        : '';
+      applyModalDesc.textContent =
+        `已成功更新至词典 v${dictInfo.version}（共 ${dictInfo.exactCount} 条精确词条、${dictInfo.regexCount} 条正则规则）。是否立即将其重新注入到 Antigravity？${runningTip}`;
+      applyModal.classList.add('show');
+    }
+
+    function closeApplyModal() {
+      applyModal.classList.remove('show');
+    }
+
+    window.agApi.onLog(appendLog);
+
+    async function initAppVersion() {
+      const res = await window.agApi.getAppVersion();
+      if (res.ok && res.data) {
+        appVersionTag.textContent = `v${res.data}`;
+      }
+    }
+
+    async function refreshStatus() {
+      const res = await window.agApi.getStatus(pathInput.value.trim());
+      if (res.ok) renderStatus(res.data);
+      else appendLog(`检测失败: ${res.error}`);
+    }
+
+    async function refreshDictInfo() {
+      const res = await window.agApi.getDictInfo();
+      if (res.ok) renderDictInfo(res.data);
+    }
+
+    async function executePatch() {
+      await refreshStatus();
+      if (!lastAsarStatus?.exists) {
+        appendLog('未检测到有效的 app.asar，请先点击“浏览...”选择客户端路径后再执行汉化。');
+        pathInput.focus();
+        return false;
+      }
+      appendLog('开始执行汉化流程...');
+      const res = await window.agApi.patch(pathInput.value.trim());
+      if (res.ok) {
+        renderStatus(res.data);
+        return true;
+      }
+      appendLog(`汉化失败: ${res.error}`);
+      return false;
+    }
+
+    async function runDictDownload({ autoApply = false, promptApply = true } = {}) {
+      setBusy(true);
+      try {
+        if (!availableUpdate) {
+          const check = await window.agApi.checkDictUpdate({ silent: false });
+          if (!check.ok) {
+            appendLog(`检查更新失败: ${check.error}`);
+            return;
+          }
+          if (!check.data.hasUpdate) {
+            appendLog(`当前词典 v${check.data.currentVersion} 已是最新版本。`);
+            return;
+          }
+          const note = check.data.notes ? `：${check.data.notes}` : '';
+          appendLog(`发现新词典 v${check.data.latestVersion}${note}`);
+        }
+
+        const updated = await window.agApi.updateDict();
+        if (!updated.ok) {
+          appendLog(`下载词典失败: ${updated.error}`);
+          return;
+        }
+
+        renderDictInfo(updated.data);
+        setUpdateNotification(null);
+
+        if (autoApply) {
+          await executePatch();
+        } else if (promptApply) {
+          await refreshStatus();
+          openApplyModal(updated.data);
+        }
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function silentCheckAppUpdate() {
+      try {
+        const res = await window.agApi.checkAppUpdate();
+        if (!res.ok || !res.data?.hasUpdate) return;
+        const { latestVersion, releaseName } = res.data;
+        appUpdateText.textContent = `程序新版 v${latestVersion} · 前往下载 ↗`;
+        appUpdatePill.title = `${releaseName}（点击在浏览器打开下载页）`;
+        appUpdatePill.classList.add('show');
+        appendLog(`检测到汉化助手本体新版本 v${latestVersion}，可点击右上角提示前往 Releases 下载。`);
+      } catch {
+        // 静默忽略
+      }
+    }
+
+    async function silentCheckOnStartup() {
+      const versionBefore = currentDictInfo?.version;
+      try {
+        const res = await window.agApi.checkDictUpdate({ silent: true });
+        if (!res.ok || !res.data.hasUpdate) return;
+        if (busy || currentDictInfo?.version !== versionBefore) return;
+        setUpdateNotification(res.data);
+        appendLog(`后台检测到新词典 v${res.data.latestVersion}，可点击上方横幅一键更新并汉化。`);
+      } catch {
+        // 静默忽略
+      }
+    }
+
+    function getFilteredEntries() {
+      const kw = dictSearchInput.value.trim().toLowerCase();
+      const onlyCustom = onlyCustomChk.checked;
+      return allDictEntries.filter((item) => {
+        if (onlyCustom && item.status === 'base') return false;
+        if (!kw) return true;
+        return item.en.toLowerCase().includes(kw) || item.zh.toLowerCase().includes(kw);
+      });
+    }
+
+    function renderEditorList() {
+      const filtered = getFilteredEntries();
+      const customTotal = allDictEntries.filter((i) => i.status !== 'base').length;
+      editorStats.textContent = `匹配 ${filtered.length} / 共 ${allDictEntries.length} 条（自定义 ${customTotal} 条）`;
+      clearCustomBtn.disabled = customTotal === 0;
+
+      editorList.textContent = '';
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'editor-empty';
+        empty.textContent = '未找到匹配词条，可在上方直接新增自定义翻译。';
+        editorList.appendChild(empty);
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      const visible = filtered.slice(0, renderLimit);
+
+      for (const item of visible) {
+        const row = document.createElement('div');
+        row.className = 'dict-row';
+
+        const enWrap = document.createElement('div');
+        enWrap.className = 'dict-en-wrap';
+
+        const enText = document.createElement('div');
+        enText.className = 'dict-en';
+        enText.textContent = item.en;
+        enWrap.appendChild(enText);
+
+        const badge = document.createElement('span');
+        badge.className = `badge badge-${item.status}`;
+        badge.textContent =
+          item.status === 'custom'
+            ? '自定义新增'
+            : item.status === 'override'
+              ? `已覆盖原译: ${item.baseZh}`
+              : '默认词条';
+        enWrap.appendChild(badge);
+
+        const zhInput = document.createElement('input');
+        zhInput.type = 'text';
+        zhInput.className = 'dict-zh-input';
+        zhInput.value = item.zh;
+
+        const actions = document.createElement('div');
+        actions.className = 'dict-row-actions';
+
+        const saveBtn = document.createElement('button');
+        saveBtn.className = 'sm';
+        saveBtn.textContent = '保存';
+        saveBtn.disabled = true;
+
+        zhInput.oninput = () => {
+          const val = zhInput.value.trim();
+          saveBtn.disabled = !val || val === item.zh;
+        };
+
+        const doSave = async () => {
+          const nextZh = zhInput.value.trim();
+          if (!nextZh || nextZh === item.zh) return;
+          saveBtn.disabled = true;
+          const res = await window.agApi.setCustomDictEntry(item.en, nextZh);
+          if (res.ok) {
+            renderDictInfo(res.data.info);
+            await reloadDictEntries(false);
+          } else {
+            appendLog(`保存词条失败: ${res.error}`);
+            saveBtn.disabled = false;
+          }
+        };
+
+        saveBtn.onclick = doSave;
+        zhInput.onkeydown = (e) => {
+          if (e.key === 'Enter') doSave();
+        };
+        actions.appendChild(saveBtn);
+
+        if (item.status !== 'base') {
+          const delBtn = document.createElement('button');
+          delBtn.className = 'sm';
+          delBtn.textContent = item.status === 'override' ? '还原' : '删除';
+          delBtn.onclick = async () => {
+            const res = await window.agApi.deleteCustomDictEntry(item.en);
+            if (res.ok) {
+              renderDictInfo(res.data);
+              await reloadDictEntries(false);
+            } else {
+              appendLog(`移除失败: ${res.error}`);
+            }
+          };
+          actions.appendChild(delBtn);
+        }
+
+        row.appendChild(enWrap);
+        row.appendChild(zhInput);
+        row.appendChild(actions);
+        frag.appendChild(row);
+      }
+
+      if (filtered.length > renderLimit) {
+        const moreWrap = document.createElement('div');
+        moreWrap.className = 'load-more-wrap';
+        const moreBtn = document.createElement('button');
+        moreBtn.className = 'sm';
+        moreBtn.textContent = `加载更多（剩余 ${filtered.length - renderLimit} 条）`;
+        moreBtn.onclick = () => {
+          renderLimit += PAGE_SIZE;
+          renderEditorList();
+        };
+        moreWrap.appendChild(moreBtn);
+        frag.appendChild(moreWrap);
+      }
+
+      editorList.appendChild(frag);
+    }
+
+    async function reloadDictEntries(resetLimit = true) {
+      const res = await window.agApi.getDictEntries();
+      if (!res.ok) {
+        appendLog(`加载词典列表失败: ${res.error}`);
+        return;
+      }
+      allDictEntries = res.data.entries || [];
+      if (resetLimit) renderLimit = PAGE_SIZE;
+      renderEditorList();
+    }
+
+    appUpdatePill.onclick = async () => {
+      const res = await window.agApi.openReleasesPage();
+      if (!res.ok) appendLog(`打开下载页失败: ${res.error}`);
+    };
+
+    document.getElementById('browseBtn').onclick = async () => {
+      setBusy(true);
+      try {
+        const res = await window.agApi.browse();
+        if (res.ok && res.data) {
+          pathInput.value = res.data;
+          await refreshStatus();
+          appendLog(`已选择路径: ${res.data}`);
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    document.getElementById('refreshBtn').onclick = refreshStatus;
+
+    document.getElementById('patchBtn').onclick = async () => {
+      setBusy(true);
+      try {
+        await executePatch();
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    document.getElementById('restoreBtn').onclick = async () => {
+      setBusy(true);
+      appendLog('开始还原原版...');
+      try {
+        const res = await window.agApi.restore(pathInput.value.trim());
+        if (res.ok) renderStatus(res.data);
+        else appendLog(`还原失败: ${res.error}`);
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    document.getElementById('launchBtn').onclick = async () => {
+      const res = await window.agApi.launch(pathInput.value.trim());
+      if (!res.ok) appendLog(`启动失败: ${res.error}`);
+      setTimeout(refreshStatus, 1500);
+    };
+
+    updateDictBtn.onclick = () => runDictDownload({ autoApply: false, promptApply: true });
+    bannerApplyBtn.onclick = () => runDictDownload({ autoApply: true, promptApply: false });
+    bannerDownloadBtn.onclick = () => runDictDownload({ autoApply: false, promptApply: true });
+
+    resetDictBtn.onclick = async () => {
+      setBusy(true);
+      try {
+        const res = await window.agApi.resetDict();
+        if (res.ok) {
+          renderDictInfo(res.data);
+          setUpdateNotification(null);
+        } else {
+          appendLog(`恢复内置词典失败: ${res.error}`);
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    modalLaterBtn.onclick = closeApplyModal;
+
+    modalApplyBtn.onclick = async () => {
+      closeApplyModal();
+      setBusy(true);
+      try {
+        await executePatch();
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    document.getElementById('editDictBtn').onclick = async () => {
+      dictSearchInput.value = '';
+      onlyCustomChk.checked = false;
+      await reloadDictEntries(true);
+      dictModal.classList.add('show');
+      dictSearchInput.focus();
+    };
+
+    dictSearchInput.oninput = () => {
+      renderLimit = PAGE_SIZE;
+      renderEditorList();
+    };
+
+    onlyCustomChk.onchange = () => {
+      renderLimit = PAGE_SIZE;
+      renderEditorList();
+    };
+
+    document.getElementById('addEntryBtn').onclick = async () => {
+      const en = newEnInput.value.trim();
+      const zh = newZhInput.value.trim();
+      if (!en || !zh) {
+        appendLog('请同时输入英文原文和中文译文。');
+        return;
+      }
+      const res = await window.agApi.setCustomDictEntry(en, zh);
+      if (res.ok) {
+        newEnInput.value = '';
+        newZhInput.value = '';
+        renderDictInfo(res.data.info);
+        await reloadDictEntries(true);
+        newEnInput.focus();
+      } else {
+        appendLog(`添加词条失败: ${res.error}`);
+      }
+    };
+
+    clearCustomBtn.onclick = async () => {
+      const res = await window.agApi.clearCustomDict();
+      if (res.ok) {
+        renderDictInfo(res.data);
+        await reloadDictEntries(true);
+      } else {
+        appendLog(`清空失败: ${res.error}`);
+      }
+    };
+
+    document.getElementById('closeDictModalBtn').onclick = () => {
+      dictModal.classList.remove('show');
+    };
+
+    document.getElementById('closeAndPatchBtn').onclick = async () => {
+      dictModal.classList.remove('show');
+      setBusy(true);
+      try {
+        await executePatch();
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    (async () => {
+      await Promise.all([initAppVersion(), refreshStatus(), refreshDictInfo()]);
+      setTimeout(() => {
+        silentCheckAppUpdate();
+        silentCheckOnStartup();
+      }, 600);
+    })();
+  </script>
+</body>
+</html>

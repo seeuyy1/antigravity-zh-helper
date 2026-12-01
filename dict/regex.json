@@ -1,0 +1,32 @@
+[
+  {
+    "pattern": "^(\\d+) files? changed$",
+    "flags": "i",
+    "replace": "已修改 $1 个文件"
+  },
+  {
+    "pattern": "^(\\d+) mins? ago$",
+    "flags": "i",
+    "replace": "$1 分钟前"
+  },
+  {
+    "pattern": "^(\\d+) hours? ago$",
+    "flags": "i",
+    "replace": "$1 小时前"
+  },
+  {
+    "pattern": "^Line (\\d+), Col (\\d+)$",
+    "flags": "",
+    "replace": "第 $1 行，第 $2 列"
+  },
+  {
+    "pattern": "^Search (\\d+) files\\.\\.\\.$",
+    "flags": "",
+    "replace": "在 $1 个文件中搜索..."
+  },
+  {
+    "pattern": "^Review (\\d+) changes?$",
+    "flags": "i",
+    "replace": "审查 $1 处变更"
+  }
+]

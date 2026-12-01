@@ -1,0 +1,61 @@
+{
+  "name": "antigravity-zh-helper",
+  "version": "1.0.0",
+  "description": "Google Antigravity Windows 离线一键汉化助手",
+  "type": "module",
+  "main": "app/main.mjs",
+  "scripts": {
+    "dev": "electron .",
+    "build:win": "electron-builder --win portable --x64",
+    "dict:manifest": "node scripts/gen-manifest.mjs",
+    "validate": "node scripts/validate.mjs"
+  },
+  "dependencies": {
+    "@electron/asar": "^3.2.18"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.local.antigravity-zh-helper",
+    "productName": "Antigravity汉化助手",
+    "asar": true,
+    "compression": "maximum",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "app/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dict",
+        "to": "dict"
+      },
+      {
+        "from": "runtime",
+        "to": "runtime"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "portable": {
+      "artifactName": "Antigravity-ZH-Helper-${version}-win-x64.exe"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seeuyy1/antigravity-zh-helper.git"
+  }
+}
