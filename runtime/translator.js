@@ -1,4 +1,5 @@
 (() => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (window.__MY_AG_ZH_BOOTED__) return;
   window.__MY_AG_ZH_BOOTED__ = true;
 
@@ -138,15 +139,18 @@
     });
   }
 
-  const start = () => {
-    if (!document.body) return;
+  function boot() {
+    if (!document.body) {
+      setTimeout(boot, 100);
+      return;
+    }
     observe(document.body);
     walk(document.body);
-  };
+  }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start, { once: true });
+    window.addEventListener('DOMContentLoaded', boot, { once: true });
   } else {
-    start();
+    boot();
   }
 })();
