@@ -202,8 +202,8 @@ export async function downloadDictUpdate(bundledDictDir, userDictDir, onLog = ()
 
   const manifestTmp = path.join(userDictDir, 'manifest.json.tmp');
   const manifestPath = path.join(userDictDir, 'manifest.json');
-  fs.writeFileSync(manifestTmp, JSON.stringify(remote, null, 2) + '
-', 'utf8');
+  fs.writeFileSync(manifestTmp, JSON.stringify(remote, null, 2) + '\n', 'utf8');
+  
   fs.renameSync(manifestTmp, manifestPath);
 
   const active = resolveActiveDict(bundledDictDir, userDictDir);
